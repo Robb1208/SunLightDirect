@@ -76,6 +76,11 @@
   body.mode-yeux.tire #map { cursor:grabbing; }
   .resume { display:none; }
   #bas { display:none; }
+  #bYeux { position:absolute; z-index:5; right:102px; bottom:34px; display:flex; align-items:center; gap:7px;
+    background:rgba(19,19,19,.88); color:var(--or); border:1px solid rgba(226,195,132,.45); border-radius:999px;
+    padding:9px 15px; font:inherit; font-size:13px; cursor:pointer; backdrop-filter:blur(8px); }
+  #bYeux:hover { background:var(--or); color:var(--noir); }
+  body.mode-yeux #bYeux { display:none; }
   #boussole { position:absolute; right:16px; bottom:16px; z-index:5; width:74px; height:74px; border-radius:50%;
     background:rgba(19,19,19,.8); border:1px solid rgba(226,195,132,.35); }
   @media (max-width: 700px) {
@@ -117,8 +122,9 @@
     body.mode-yeux #bas { display:none; }
     body.mode-yeux #boussole { bottom:calc(14px + env(safe-area-inset-bottom)); }
     .panel { max-height:calc(100vh - 140px); }
-    #boussole { bottom:calc(98px + env(safe-area-inset-bottom)); right:10px; width:56px; height:56px; }
-    #charge { right:auto; left:10px; top:auto; bottom:calc(98px + env(safe-area-inset-bottom)); }
+    #boussole { bottom:calc(var(--bas-h, 100px) + 18px + env(safe-area-inset-bottom)); right:10px; width:56px; height:56px; }
+    #charge { right:auto; left:10px; top:auto; bottom:calc(var(--bas-h, 100px) + 18px + env(safe-area-inset-bottom)); }
+    #bYeux { right:76px; bottom:calc(var(--bas-h, 100px) + 28px + env(safe-area-inset-bottom)); padding:9px 13px; }
     #yeux { bottom:calc(14px + env(safe-area-inset-bottom)); top:auto; left:10px; right:76px; transform:none;
       white-space:normal; border-radius:16px; padding:8px 8px 8px 12px; font-size:12px; gap:8px; justify-content:space-between; }
     #yeux button { padding:8px 12px; flex-shrink:0; }
@@ -133,6 +139,7 @@
   <button id="sortirYeux"><span class="pc">Sortir (Échap)</span><span class="tel">Sortir</span></button>
 </div>
 <div id="bas"></div>
+<button id="bYeux" title="Se mettre à hauteur d'yeux au point choisi, face au soleil"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>À hauteur d'yeux</button>
 <canvas id="boussole" width="148" height="148" title="Nord en haut. Point doré = direction du soleil"></canvas>
 
 <div class="panel" id="panel">
@@ -764,6 +771,8 @@ $("vDos").onclick = () => { replierSiTel(); vueYeux(false); };
 
 /* ---------------- Commandes ---------------- */
 function regler(min) { etat.minutes = Math.max(0, Math.min(1439, Math.round(min))); $("h").value = etat.minutes; majSoleil(); }
+new ResizeObserver(() => document.documentElement.style.setProperty("--bas-h", $("bas").offsetHeight + "px")).observe($("bas"));
+$("bYeux").onclick = () => { replierSiTel(); vueYeux(true); };
 $("bas").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.m !== "") { arreter(); $("h").value = b.dataset.m; regler(+b.dataset.m); } };
 $("h").oninput = e => { arreter(); regler(+e.target.value); };
 $("date").onchange = () => { majJournee(); dessinerCourse(); majSoleil(); };
