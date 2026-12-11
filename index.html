@@ -74,25 +74,42 @@
   #yeux button { background:var(--or); color:var(--noir); border:0; border-radius:999px; padding:7px 14px; font:inherit; font-weight:600; cursor:pointer; }
   body.mode-yeux #map { cursor:grab; }
   body.mode-yeux.tire #map { cursor:grabbing; }
+  .resume { display:none; }
   #boussole { position:absolute; right:16px; bottom:16px; z-index:5; width:74px; height:74px; border-radius:50%;
     background:rgba(19,19,19,.8); border:1px solid rgba(226,195,132,.35); }
   @media (max-width: 700px) {
-    .panel { top:auto; left:8px; right:8px; bottom:calc(8px + env(safe-area-inset-bottom)); width:auto; max-height:58vh;
-      padding:12px 14px 10px; -webkit-overflow-scrolling:touch; }
-    .panel.ferme { bottom:calc(8px + env(safe-area-inset-bottom)); }
-    .panel.ferme .garde .petit { display:none; }
+    /* Téléphone : barre compacte EN HAUT avec l'essentiel, la carte garde tout le bas */
+    .panel { top:calc(6px + env(safe-area-inset-top)); left:6px; right:6px; bottom:auto; width:auto; max-height:78vh;
+      padding:10px 12px 10px; border-radius:14px; -webkit-overflow-scrolling:touch; }
+    .panel.ferme { bottom:auto; }
+    .panel.ferme .tete h1 { display:none; }
+    .panel.ferme .tete { position:absolute; top:8px; right:10px; }
+    .panel .garde { display:flex; flex-wrap:wrap; align-items:center; gap:0 10px; }
+    .panel .garde > * { width:100%; }
+    .panel .garde > .heure { order:-2; width:auto; margin:0; }
+    .panel .garde > #date { order:-1; width:auto; flex:1; min-width:0; max-width:150px; padding:6px 8px; font-size:15px; }
+    .panel .garde > .petit { display:none; }
+    .heure b { font-size:30px; line-height:1; }
+    .heure span { display:none; }
+    .resume { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; font-size:12.5px; margin-top:6px;
+      padding-left:8px; border-left:3px solid var(--ombre); line-height:1.35; }
+    .resume.soleil { border-color:var(--or); }
+    .resume b { font-weight:500; }
+    .resume span { color:var(--gris); font-variant-numeric:tabular-nums; }
+    .panel:not(.ferme) .resume { display:none; }
     h1 { font-size:20px; }
-    .tete button { padding:6px 14px; font-size:16px; }
+    .tete button { padding:5px 13px; font-size:16px; }
     .petit { margin:14px 0 6px; }
     input[type=text], input[type=date] { font-size:16px; }      /* évite le zoom automatique de l'iPhone */
-    .heure b { font-size:32px; }
-    input[type=range] { height:28px; }
-    .boutons button, .vues button { padding:9px 11px; font-size:13px; }
-    .boutons { gap:5px; }
-    #boussole { top:calc(12px + env(safe-area-inset-top)); bottom:auto; right:10px; width:56px; height:56px; }
-    #charge { right:auto; left:10px; top:calc(12px + env(safe-area-inset-top)); }
-    #yeux { top:calc(12px + env(safe-area-inset-top)); bottom:auto; left:10px; right:76px; transform:none;
-      white-space:normal; border-radius:16px; padding:8px 8px 8px 12px; font-size:12px; gap:8px; }
+    input[type=range] { height:26px; margin:2px 0 0; }
+    .boutons { flex-wrap:nowrap; overflow-x:auto; gap:5px; margin-top:8px; scrollbar-width:none; }
+    .boutons::-webkit-scrollbar { display:none; }
+    .boutons button { flex-shrink:0; padding:7px 10px; font-size:12.5px; }
+    .vues button { padding:9px 11px; font-size:13px; }
+    #boussole { bottom:calc(14px + env(safe-area-inset-bottom)); right:10px; width:56px; height:56px; }
+    #charge { right:auto; left:10px; top:auto; bottom:calc(14px + env(safe-area-inset-bottom)); }
+    #yeux { bottom:calc(14px + env(safe-area-inset-bottom)); top:auto; left:10px; right:76px; transform:none;
+      white-space:normal; border-radius:16px; padding:8px 8px 8px 12px; font-size:12px; gap:8px; justify-content:space-between; }
     #yeux button { padding:8px 12px; flex-shrink:0; }
   }
 </style>
@@ -125,6 +142,7 @@
     <div class="petit">Le jour et l'heure</div>
     <input type="date" id="date">
     <div class="heure"><b id="hTxt">--:--</b><span id="hInfo"></span></div>
+    <div class="resume" id="resume"></div>
     <input type="range" id="h" min="0" max="1439" step="1">
     <div class="frise" id="frise"></div>
     <div class="boutons">
@@ -570,6 +588,9 @@ function majSoleil() {
   else if (batimentQuiCache(s.az, s.alt)) { txt = "À l'ombre d'un bâtiment"; info = "Au point choisi, à hauteur d'yeux."; }
   else { cls = "soleil"; txt = s.alt < 6 ? "Au soleil · Golden Hour" : "Au soleil"; info = "Hors arbres : vérifiez sur place."; }
   e.className = "etat " + cls; e.innerHTML = txt + (info ? `<small>${info}</small>` : "");
+  $("resume").className = "resume " + cls;
+  $("resume").innerHTML = `<b>${txt.replace(" · le soleil va se lever", "").replace(" · le soleil vient de se coucher", "")}</b>` +
+    (s.alt > -0.83 ? `<span>${cardinal(s.az)} ${Math.round(s.az)}° · ${Math.max(0, Math.round(s.alt))}° · ombre ${$("iOmbre").textContent}</span>` : "");
 
   if (entSoleil) {
     const M = repere(), [x, y, z] = dirCiel(s.az, s.alt, RAYON);
