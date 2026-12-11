@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#131313">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Soleil & ombres — Robin PCD</title>
+<script>window.CESIUM_BASE_URL = "https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/";</script>
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/Cesium.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/Widgets/widgets.css">
+<script src="https://cdn.jsdelivr.net/npm/suncalc@1.9.0/suncalc.js"></script>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+  :root { --noir:#131313; --or:#E2C384; --or-f:#B8944F; --creme:#F3EDE3; --gris:#9a958c; --ombre:#5d6b7a; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; overscroll-behavior:none; background:#000; font-family:'Switzer', 'Segoe UI', sans-serif; color:var(--creme); }
+  #map { position:absolute; inset:0; }
+  .cesium-viewer-bottom { display:none; }
+  .panel { position:absolute; top:16px; left:16px; bottom:16px; width:340px; overflow:auto;
+    background:rgba(19,19,19,.9); backdrop-filter:blur(8px); border:1px solid rgba(226,195,132,.35);
+    border-radius:16px; padding:18px 18px 12px; z-index:5; scrollbar-width:thin; }
+  .panel.ferme { bottom:auto; }
+  .panel.ferme .corps > :not(.garde) { display:none; }
+  .tel { display:none; }
+  @media (hover:none) and (pointer:coarse) { .pc { display:none; } .tel { display:inline; } }
+  h1 { font-family:'Bodoni Moda', Georgia, serif; font-weight:400; font-size:24px; margin:0; }
+  h1 em { color:var(--or); }
+  .tete { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .tete button { background:none; border:1px solid rgba(226,195,132,.4); color:var(--or); border-radius:8px; padding:4px 9px; cursor:pointer; }
+  .petit { font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--or); margin:18px 0 7px; }
+  input[type=text], input[type=date] { width:100%; background:#1e1e1e; color:var(--creme); border:1px solid #3a3a3a;
+    border-radius:10px; padding:10px 12px; font:inherit; font-size:14px; color-scheme:dark; }
+  input:focus { outline:none; border-color:var(--or); }
+  .recherche { position:relative; }
+  .sugg { position:absolute; left:0; right:0; top:100%; margin-top:4px; background:#1e1e1e; border:1px solid #3a3a3a; border-radius:10px; overflow:hidden; z-index:10; }
+  .sugg div { padding:9px 12px; font-size:13px; cursor:pointer; border-bottom:1px solid #2a2a2a; }
+  .sugg div:hover, .sugg div.actif { background:#2b2720; }
+  .sugg small { color:var(--gris); display:block; }
+  .aide { font-size:12px; color:var(--gris); margin-top:6px; line-height:1.4; }
+  .heure { display:flex; align-items:baseline; justify-content:space-between; margin-top:4px; }
+  .heure b { font-family:'Rosarivo', Georgia, serif; font-weight:400; font-size:38px; color:var(--or); }
+  .heure span { font-size:12px; color:var(--gris); }
+  input[type=range] { width:100%; accent-color:var(--or); margin:6px 0 2px; }
+  .frise { position:relative; height:8px; border-radius:4px; background:#222; overflow:hidden; margin-top:2px; }
+  .frise i { position:absolute; top:0; bottom:0; }
+  .boutons { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .boutons button, .vues button { background:#232323; color:var(--creme); border:1px solid #3a3a3a; border-radius:10px;
+    padding:7px 10px; font:inherit; font-size:12.5px; cursor:pointer; }
+  .boutons button:hover, .vues button:hover { border-color:var(--or); color:var(--or); }
+  .boutons button.or { background:var(--or); color:var(--noir); border-color:var(--or); font-weight:600; }
+  .vues { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .vues button:first-child { grid-column:1 / -1; }
+  .grille { display:grid; grid-template-columns:1fr auto; gap:5px 10px; font-size:13.5px; }
+  .grille span:nth-child(odd) { color:var(--gris); }
+  .grille span:nth-child(even) { text-align:right; font-variant-numeric:tabular-nums; }
+  .etat { margin-top:10px; padding:10px 12px; border-radius:10px; font-size:14px; background:#232323; border-left:3px solid var(--gris); }
+  .etat.soleil { border-color:var(--or); }
+  .etat.ombre { border-color:var(--ombre); }
+  .etat small { display:block; color:var(--gris); font-size:12px; margin-top:3px; }
+  .relief { margin-top:8px; font-size:13px; line-height:1.45; }
+  .relief b { color:var(--or); font-weight:500; }
+  label.case { display:flex; align-items:center; gap:8px; font-size:13px; margin:5px 0; cursor:pointer; }
+  label.case input { accent-color:var(--or); }
+  .legende { font-size:12px; color:var(--gris); line-height:1.7; }
+  .legende i { display:inline-block; width:18px; height:3px; vertical-align:middle; margin-right:6px; border-radius:2px; }
+  .credits { font-size:10.5px; color:#77736b; margin-top:16px; line-height:1.5; }
+  #charge { position:absolute; right:16px; top:16px; z-index:5; background:rgba(19,19,19,.85); border:1px solid rgba(226,195,132,.35);
+    padding:8px 12px; border-radius:10px; font-size:12.5px; display:none; }
+  #yeux { position:absolute; left:50%; bottom:22px; transform:translateX(-50%); z-index:6; display:flex; align-items:center; gap:14px;
+    background:rgba(19,19,19,.88); border:1px solid rgba(226,195,132,.45); border-radius:999px; padding:8px 8px 8px 18px; font-size:13px; white-space:nowrap; }
+  #yeux[hidden] { display:none; }
+  #yeux b { color:var(--or); font-weight:500; }
+  #yeux button { background:var(--or); color:var(--noir); border:0; border-radius:999px; padding:7px 14px; font:inherit; font-weight:600; cursor:pointer; }
+  body.mode-yeux #map { cursor:grab; }
+  body.mode-yeux.tire #map { cursor:grabbing; }
+  #boussole { position:absolute; right:16px; bottom:16px; z-index:5; width:74px; height:74px; border-radius:50%;
+    background:rgba(19,19,19,.8); border:1px solid rgba(226,195,132,.35); }
+  @media (max-width: 700px) {
+    .panel { top:auto; left:8px; right:8px; bottom:calc(8px + env(safe-area-inset-bottom)); width:auto; max-height:58vh;
+      padding:12px 14px 10px; -webkit-overflow-scrolling:touch; }
+    .panel.ferme { bottom:calc(8px + env(safe-area-inset-bottom)); }
+    .panel.ferme .garde .petit { display:none; }
+    h1 { font-size:20px; }
+    .tete button { padding:6px 14px; font-size:16px; }
+    .petit { margin:14px 0 6px; }
+    input[type=text], input[type=date] { font-size:16px; }      /* évite le zoom automatique de l'iPhone */
+    .heure b { font-size:32px; }
+    input[type=range] { height:28px; }
+    .boutons button, .vues button { padding:9px 11px; font-size:13px; }
+    .boutons { gap:5px; }
+    #boussole { top:calc(12px + env(safe-area-inset-top)); bottom:auto; right:10px; width:56px; height:56px; }
+    #charge { right:auto; left:10px; top:calc(12px + env(safe-area-inset-top)); }
+    #yeux { top:calc(12px + env(safe-area-inset-top)); bottom:auto; left:10px; right:76px; transform:none;
+      white-space:normal; border-radius:16px; padding:8px 8px 8px 12px; font-size:12px; gap:8px; }
+    #yeux button { padding:8px 12px; flex-shrink:0; }
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="charge">Chargement…</div>
+<div id="yeux" hidden>
+  <span><b>À hauteur d'yeux</b> · <span class="pc">glissez pour regarder autour · molette = zoom</span><span class="tel">glissez pour regarder · pincez pour zoomer</span></span>
+  <button id="sortirYeux"><span class="pc">Sortir (Échap)</span><span class="tel">Sortir</span></button>
+</div>
+<canvas id="boussole" width="148" height="148" title="Nord en haut. Point doré = direction du soleil"></canvas>
+
+<div class="panel" id="panel">
+  <div class="tete">
+    <h1>Soleil &amp; <em>ombres</em></h1>
+    <button id="replier" title="Replier le panneau">–</button>
+  </div>
+  <div class="corps">
+    <div class="petit">Le lieu</div>
+    <div class="recherche">
+      <input type="text" id="q" placeholder="Adresse, domaine, lieu-dit…" autocomplete="off">
+      <div class="sugg" id="sugg" hidden></div>
+    </div>
+    <div class="aide"><span class="pc">Ou cliquez directement sur la carte pour placer le point.<br>
+      Souris : clic gauche glissé = se déplacer · clic droit glissé = tourner autour · molette = zoomer · Maj + clic droit = regarder autour de soi.</span><span class="tel">Ou touchez la carte pour placer le point.<br>
+      1 doigt = se déplacer · 2 doigts : pincer = zoomer, glisser vers le haut/bas = incliner, tourner = pivoter.</span></div>
+
+    <div class="garde">
+    <div class="petit">Le jour et l'heure</div>
+    <input type="date" id="date">
+    <div class="heure"><b id="hTxt">--:--</b><span id="hInfo"></span></div>
+    <input type="range" id="h" min="0" max="1439" step="1">
+    <div class="frise" id="frise"></div>
+    <div class="boutons">
+      <button id="bLever">Lever</button>
+      <button id="bGolden" class="or">Golden Hour</button>
+      <button id="bCoucher">Coucher</button>
+      <button id="bMaint">Maintenant</button>
+      <button id="bPlay">▶ La journée</button>
+    </div>
+    </div>
+
+    <div class="petit">Le soleil à cette heure</div>
+    <div class="grille">
+      <span>Direction</span><span id="iDir">–</span>
+      <span>Hauteur dans le ciel</span><span id="iAlt">–</span>
+      <span>Ombre d'une personne (1,70 m)</span><span id="iOmbre">–</span>
+    </div>
+    <div class="etat" id="etat">–</div>
+
+    <div class="petit">Horaires de la journée</div>
+    <div class="grille" id="horaires"></div>
+    <div class="relief" id="relief"></div>
+
+    <div class="petit">Se placer</div>
+    <div class="vues">
+      <button id="vEnsemble">Vue d'ensemble du lieu</button>
+      <button id="vFace">À hauteur d'yeux<br>face au soleil</button>
+      <button id="vDos">À hauteur d'yeux<br>soleil dans le dos</button>
+    </div>
+
+    <div class="petit">Affichage</div>
+    <label class="case"><input type="checkbox" id="cBat" checked> Bâtiments en volume</label>
+    <label class="case"><input type="checkbox" id="cOmbres" checked> Ombres</label>
+    <label class="case"><input type="checkbox" id="cCourse" checked> Course du soleil</label>
+    <div class="legende" style="margin-top:6px">
+      <div><i style="background:#E2C384"></i>course du soleil (repères toutes les heures)</div>
+      <div><i style="background:#F08A3C"></i>Golden Hour</div>
+      <div><i style="background:#7FA7D9"></i>aube et crépuscule (soleil juste sous l'horizon)</div>
+      <div><i style="background:#ffffff;opacity:.6"></i>ligne du relief à l'horizon</div>
+    </div>
+    <div class="aide" style="margin-top:8px">Les ombres viennent des bâtiments et du relief. Les arbres ne sont pas comptés.</div>
+
+    <div class="credits">Photos aériennes et bâtiments © IGN (Géoplateforme, licence ouverte) · Relief : Terrain Tiles (Mapzen / AWS Open Data) · Hors de France : Sentinel-2 cloudless 2016 © EOX (CC BY 4.0) · Calcul du soleil : SunCalc · Moteur 3D : CesiumJS</div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const D2R = Math.PI / 180, R2D = 180 / Math.PI;
+const PERSONNE = 1.7;          // hauteur des yeux / d'une personne (m)
+const RAYON = 260;             // rayon de la course du soleil dessinée (m)
+const RAYON_BAT = 550;         // bâtiments chargés autour du point (m)
+const $ = id => document.getElementById(id);
+
+/* ---------------- Relief : tuiles Terrarium (AWS, gratuites, sans clé) ---------------- */
+const TERRA_MAX = 14;
+const cacheTuiles = new Map();
+function tuileRelief(z, x, y) {
+  const n = 1 << z; x = ((x % n) + n) % n;
+  const cle = z + "/" + x + "/" + y;
+  if (cacheTuiles.has(cle)) return cacheTuiles.get(cle);
+  const p = fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`)
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+    .then(b => createImageBitmap(b))
+    .then(img => {
+      const c = new OffscreenCanvas(256, 256), ctx = c.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, 256, 256).data, h = new Float32Array(65536);
+      for (let i = 0; i < 65536; i++) h[i] = d[i*4] * 256 + d[i*4+1] + d[i*4+2] / 256 - 32768;
+      return h;
+    })
+    .catch(() => { cacheTuiles.delete(cle); return null; });
+  cacheTuiles.set(cle, p);
+  if (cacheTuiles.size > 600) cacheTuiles.delete(cacheTuiles.keys().next().value);
+  return p;
+}
+function lirePixel(h, px, py) {          // bilinéaire, px/py en pixels (centre = +0.5)
+  px = Math.min(255, Math.max(0, px - 0.5)); py = Math.min(255, Math.max(0, py - 0.5));
+  const x0 = Math.floor(px), y0 = Math.floor(py), x1 = Math.min(255, x0+1), y1 = Math.min(255, y0+1);
+  const fx = px - x0, fy = py - y0;
+  const a = h[y0*256+x0], b = h[y0*256+x1], c = h[y1*256+x0], d = h[y1*256+x1];
+  return (a*(1-fx) + b*fx) * (1-fy) + (c*(1-fx) + d*fx) * fy;
+}
+function versTuile(lon, lat, z) {        // coordonnées tuile (fractionnaires) Web Mercator
+  const n = 1 << z, s = Math.sin(lat * D2R);
+  return [ (lon + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n ];
+}
+async function altitude(lon, lat, z = TERRA_MAX) {
+  const [tx, ty] = versTuile(lon, lat, z);
+  const x = Math.floor(tx), y = Math.floor(ty);
+  const h = await tuileRelief(z, x, y);
+  return h ? lirePixel(h, (tx - x) * 256, (ty - y) * 256) : 0;
+}
+
+const relief = new Cesium.CustomHeightmapTerrainProvider({
+  width: 65, height: 65,
+  tilingScheme: new Cesium.WebMercatorTilingScheme(),
+  callback: async (x, y, level) => {
+    const out = new Float32Array(65 * 65);
+    const z = Math.min(level, TERRA_MAX), k = 1 << (level - z);
+    const sx = Math.floor(x / k), sy = Math.floor(y / k);
+    const h = await tuileRelief(z, sx, sy);
+    if (!h) return out;
+    const ox = (x - sx * k) / k, oy = (y - sy * k) / k;
+    for (let j = 0; j < 65; j++) for (let i = 0; i < 65; i++)
+      out[j*65+i] = lirePixel(h, (ox + i / 64 / k) * 256, (oy + j / 64 / k) * 256);
+    return out;
+  }
+});
+
+/* ---------------- La scène 3D ---------------- */
+const viewer = new Cesium.Viewer("map", {
+  baseLayer: false, terrainProvider: relief,
+  animation: false, timeline: false, geocoder: false, baseLayerPicker: false, homeButton: false,
+  sceneModePicker: false, navigationHelpButton: false, fullscreenButton: false,
+  infoBox: false, selectionIndicator: false,
+  shadows: true, terrainShadows: Cesium.ShadowMode.ENABLED
+});
+const scene = viewer.scene, globe = scene.globe;
+viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+  url: "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
+  maximumLevel: 14, credit: "Sentinel-2 cloudless 2016 © EOX"
+}));
+viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+  url: "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/jpeg",
+  maximumLevel: 19, credit: "© IGN",
+  rectangle: Cesium.Rectangle.fromDegrees(-5.6, 41.2, 9.9, 51.3)
+}));
+globe.enableLighting = true;
+globe.depthTestAgainstTerrain = true;
+const TELEPHONE = matchMedia("(max-width: 700px), (pointer: coarse)").matches;
+globe.maximumScreenSpaceError = TELEPHONE ? 2.2 : 1.5;
+globe.tileCacheSize = 300;
+scene.fog.density = 0.00012;
+viewer.shadowMap.softShadows = true;
+viewer.shadowMap.size = TELEPHONE ? 2048 : 4096;
+viewer.shadowMap.darkness = 0.38;
+viewer.shadowMap.maximumDistance = 4000;
+viewer.clock.shouldAnimate = false;
+viewer.screenSpaceEventHandler.removeInputAction(Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
+// Souris : clic gauche glissé = se déplacer, clic droit glissé = tourner autour, molette = zoomer
+(function () {
+  const T = Cesium.CameraEventType, ctl = scene.screenSpaceCameraController;
+  ctl.rotateEventTypes = [T.LEFT_DRAG];
+  ctl.translateEventTypes = [T.LEFT_DRAG];
+  ctl.tiltEventTypes = [T.RIGHT_DRAG, T.MIDDLE_DRAG, T.PINCH];
+  ctl.zoomEventTypes = [T.WHEEL, T.PINCH];
+  ctl.lookEventTypes = [{ eventType: T.RIGHT_DRAG, modifier: Cesium.KeyboardEventModifier.SHIFT }];
+  viewer.canvas.addEventListener("contextmenu", e => e.preventDefault());
+})();
+scene.globe.tileLoadProgressEvent.addEventListener(n => {
+  $("charge").style.display = n > 0 ? "block" : "none";
+  $("charge").textContent = "Chargement de la carte… (" + n + ")";
+});
+
+/* ---------------- État ---------------- */
+const etat = {
+  lon: 4.0489, lat: 43.8833, nom: "La Baraque (Gard)",
+  sol: 0, date: null, minutes: 17 * 60,
+  horizon: null,            // altitude de l'horizon (°) tous les 2° d'azimut
+  batiments: [],            // {pts:[[x,y]...] en mètres autour du point, haut, x0,x1,y0,y1}
+  primBat: null
+};
+
+function dateDuJour(str) { const [y, m, d] = str.split("-").map(Number); return new Date(y, m - 1, d, 12); }
+function instant() { const d = dateDuJour($("date").value); d.setHours(0, etat.minutes, 0, 0); return d; }
+function hhmm(d) { return d && !isNaN(d) ? d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "—"; }
+function minutesDe(d) { return d.getHours() * 60 + d.getMinutes(); }
+
+function soleil(d) {                     // azimut depuis le nord (sens horaire), hauteur, en degrés
+  const p = SunCalc.getPosition(d, etat.lat, etat.lon);
+  return { az: ((p.azimuth * R2D + 180) % 360 + 360) % 360, alt: p.altitude * R2D };
+}
+const POINTS = ["Nord","Nord-Nord-Est","Nord-Est","Est-Nord-Est","Est","Est-Sud-Est","Sud-Est","Sud-Sud-Est",
+  "Sud","Sud-Sud-Ouest","Sud-Ouest","Ouest-Sud-Ouest","Ouest","Ouest-Nord-Ouest","Nord-Ouest","Nord-Nord-Ouest"];
+const cardinal = az => POINTS[Math.round(az / 22.5) % 16];
+
+/* repère local : Est / Nord / Haut autour du point */
+function repere() {
+  return Cesium.Transforms.eastNorthUpToFixedFrame(Cesium.Cartesian3.fromDegrees(etat.lon, etat.lat, etat.sol));
+}
+function local(M, e, n, u) {
+  return Cesium.Matrix4.multiplyByPoint(M, new Cesium.Cartesian3(e, n, u), new Cesium.Cartesian3());
+}
+function dirCiel(az, alt, r) {
+  const a = az * D2R, h = alt * D2R;
+  return [Math.sin(a) * Math.cos(h) * r, Math.cos(a) * Math.cos(h) * r, Math.sin(h) * r];
+}
+
+/* ---------------- Dessins ---------------- */
+const course = new Cesium.CustomDataSource("course");
+const repereSol = new Cesium.CustomDataSource("repere");
+viewer.dataSources.add(course); viewer.dataSources.add(repereSol);
+const OR = Cesium.Color.fromCssColorString("#E2C384");
+const ORANGE = Cesium.Color.fromCssColorString("#F08A3C");
+const BLEU = Cesium.Color.fromCssColorString("#7FA7D9");
+
+let entSoleil, entRayon, entDirSol, entOmbreSol, entPoint, entPersonne;
+
+function dessinerRepere() {
+  repereSol.entities.removeAll();
+  const M = repere();
+  entPoint = repereSol.entities.add({
+    position: Cesium.Cartesian3.fromDegrees(etat.lon, etat.lat, etat.sol + 0.3),
+    point: { pixelSize: 11, color: OR, outlineColor: Cesium.Color.BLACK, outlineWidth: 2,
+      disableDepthTestDistance: Number.POSITIVE_INFINITY }
+  });
+  entPersonne = repereSol.entities.add({     // une "personne" de 1,70 m qui projette son ombre
+    position: Cesium.Cartesian3.fromDegrees(etat.lon, etat.lat, etat.sol + PERSONNE / 2),
+    cylinder: { length: PERSONNE, topRadius: 0.22, bottomRadius: 0.22, material: Cesium.Color.WHITE.withAlpha(0.95),
+      shadows: Cesium.ShadowMode.ENABLED }
+  });
+  // cercle au sol + points cardinaux
+  const cercle = [];
+  for (let a = 0; a <= 360; a += 4) cercle.push(local(M, Math.sin(a*D2R) * RAYON, Math.cos(a*D2R) * RAYON, 0));
+  repereSol.entities.add({ polyline: { positions: cercle, clampToGround: true, width: 1.5,
+    material: Cesium.Color.WHITE.withAlpha(0.45) } });
+  [["N",0],["E",90],["S",180],["O",270]].forEach(([t, a]) => repereSol.entities.add({
+    label: { text: t, font: "600 15px Switzer, sans-serif", fillColor: Cesium.Color.WHITE,
+      outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+      heightReference: Cesium.HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY },
+    position: local(M, Math.sin(a*D2R) * (RAYON + 18), Math.cos(a*D2R) * (RAYON + 18), 0)
+  }));
+  // direction du soleil et de l'ombre, au sol
+  entDirSol = repereSol.entities.add({ polyline: { positions: [], clampToGround: true, width: 4, material: OR } });
+  entOmbreSol = repereSol.entities.add({ polyline: { positions: [], clampToGround: true, width: 6,
+    material: new Cesium.PolylineArrowMaterialProperty(Cesium.Color.fromCssColorString("#2b3540").withAlpha(0.85)) } });
+}
+
+function dessinerCourse() {
+  course.entities.removeAll();
+  const M = repere(), jour = dateDuJour($("date").value);
+  const seg = { jour: [], golden: [], bleu: [] }, lignes = [];
+  let precedent = null;
+  const pousser = (type, p) => {
+    if (!precedent || precedent.type !== type) { if (precedent) precedent.pts.push(p); precedent = { type, pts: [] }; lignes.push(precedent); }
+    precedent.pts.push(p);
+  };
+  for (let m = 0; m <= 1440; m += 3) {
+    const d = new Date(jour); d.setHours(0, m, 0, 0);
+    const s = soleil(d);
+    if (s.alt < -6.5) { precedent = null; continue; }
+    const type = s.alt < -4 ? "bleu" : s.alt < 6 ? (s.alt < -0.8 ? "bleu" : "golden") : "jour";
+    const [e, n, u] = dirCiel(s.az, Math.max(s.alt, -6.5), RAYON);
+    pousser(type, local(M, e, n, u));
+  }
+  const couleur = { jour: OR, golden: ORANGE, bleu: BLEU };
+  lignes.forEach(l => { if (l.pts.length > 1) course.entities.add({ polyline: {
+    positions: l.pts, width: l.type === "jour" ? 3 : 5, arcType: Cesium.ArcType.NONE,
+    material: couleur[l.type], depthFailMaterial: couleur[l.type].withAlpha(0.35) } }); });
+  // repères horaires
+  for (let hr = 0; hr < 24; hr++) {
+    const d = new Date(jour); d.setHours(hr, 0, 0, 0);
+    const s = soleil(d);
+    if (s.alt < 0) continue;
+    const [e, n, u] = dirCiel(s.az, s.alt, RAYON);
+    course.entities.add({ position: local(M, e, n, u),
+      point: { pixelSize: 6, color: OR, disableDepthTestDistance: Number.POSITIVE_INFINITY },
+      label: { text: hr + "h", font: "13px Switzer, sans-serif", fillColor: OR, outlineColor: Cesium.Color.BLACK,
+        outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -14),
+        disableDepthTestDistance: Number.POSITIVE_INFINITY } });
+  }
+  // ligne du relief à l'horizon
+  if (etat.horizon) {
+    const pts = [];
+    for (let i = 0; i <= 180; i++) {
+      const az = (i % 180) * 2, [e, n, u] = dirCiel(az, etat.horizon[i % 180], RAYON * 0.98);
+      pts.push(local(M, e, n, u));
+    }
+    course.entities.add({ polyline: { positions: pts, width: 1.5, arcType: Cesium.ArcType.NONE,
+      material: new Cesium.PolylineDashMaterialProperty({ color: Cesium.Color.WHITE.withAlpha(0.6), dashLength: 10 }) } });
+  }
+  // le soleil + son rayon
+  entSoleil = course.entities.add({ position: Cesium.Cartesian3.ZERO,
+    point: { pixelSize: 26, color: Cesium.Color.fromCssColorString("#FFD98A"), outlineColor: ORANGE.withAlpha(0.6),
+      outlineWidth: 6, disableDepthTestDistance: Number.POSITIVE_INFINITY } });
+  entRayon = course.entities.add({ polyline: { positions: [], width: 2, arcType: Cesium.ArcType.NONE,
+    material: new Cesium.PolylineDashMaterialProperty({ color: OR.withAlpha(0.9), dashLength: 12 }) } });
+  course.show = $("cCourse").checked;
+}
+
+/* ---------------- Bâtiments (BD TOPO IGN) ---------------- */
+function metres(lon, lat) {
+  return [ (lon - etat.lon) * 111320 * Math.cos(etat.lat * D2R), (lat - etat.lat) * 110540 ];
+}
+async function chargerBatiments() {
+  if (etat.primBat) { scene.primitives.remove(etat.primBat); etat.primBat = null; }
+  etat.batiments = [];
+  const dLat = RAYON_BAT / 110540, dLon = RAYON_BAT / (111320 * Math.cos(etat.lat * D2R));
+  const bbox = [etat.lat - dLat, etat.lon - dLon, etat.lat + dLat, etat.lon + dLon].map(v => v.toFixed(6)).join(",");
+  const point = { lon: etat.lon, lat: etat.lat };
+  let feats = [];
+  try {
+    for (let page = 0; page < 4; page++) {
+      const url = "https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:batiment" +
+        "&OUTPUTFORMAT=application/json&COUNT=2500&STARTINDEX=" + page * 2500 +
+        "&PROPERTYNAME=geometrie,hauteur,altitude_minimale_sol,altitude_maximale_toit" +
+        "&BBOX=" + bbox + ",urn:ogc:def:crs:EPSG::4326";
+      const j = await (await fetch(url)).json();
+      feats = feats.concat(j.features || []);
+      if (!j.features || j.features.length < 2500) break;
+    }
+  } catch (e) { console.warn("Bâtiments indisponibles", e); return; }
+  if (point.lon !== etat.lon || point.lat !== etat.lat) return;   // le point a changé entre-temps
+
+  const instances = [], couleur = Cesium.ColorGeometryInstanceAttribute.fromColor(Cesium.Color.fromCssColorString("#ECE5D8"));
+  for (const f of feats) {
+    if (!f.geometry) continue;
+    const p = f.properties;
+    let haut = (p.altitude_maximale_toit != null && p.altitude_minimale_sol != null) ? p.altitude_maximale_toit - p.altitude_minimale_sol : null;
+    if (!(haut > 0)) haut = p.hauteur > 0 ? p.hauteur : 5;
+    const polys = f.geometry.type === "MultiPolygon" ? f.geometry.coordinates : [f.geometry.coordinates];
+    for (const poly of polys) {
+      const ext = poly[0]; if (!ext || ext.length < 4) continue;
+      let cx = 0, cy = 0; ext.forEach(c => { cx += c[0]; cy += c[1]; }); cx /= ext.length; cy /= ext.length;
+      const sol = await altitude(cx, cy);
+      const pts = ext.map(c => metres(c[0], c[1]));
+      etat.batiments.push({ pts, haut: sol + haut - etat.sol,
+        x0: Math.min(...pts.map(q => q[0])), x1: Math.max(...pts.map(q => q[0])),
+        y0: Math.min(...pts.map(q => q[1])), y1: Math.max(...pts.map(q => q[1])) });
+      const hier = new Cesium.PolygonHierarchy(Cesium.Cartesian3.fromDegreesArray(ext.flatMap(c => [c[0], c[1]])),
+        poly.slice(1).map(t => new Cesium.PolygonHierarchy(Cesium.Cartesian3.fromDegreesArray(t.flatMap(c => [c[0], c[1]])))));
+      instances.push(new Cesium.GeometryInstance({
+        geometry: new Cesium.PolygonGeometry({ polygonHierarchy: hier, height: sol - 3, extrudedHeight: sol + haut,
+          vertexFormat: Cesium.PerInstanceColorAppearance.VERTEX_FORMAT }),
+        attributes: { color: couleur }
+      }));
+    }
+  }
+  if (point.lon !== etat.lon || point.lat !== etat.lat || !instances.length) return;
+  etat.primBat = scene.primitives.add(new Cesium.Primitive({
+    geometryInstances: instances,
+    appearance: new Cesium.PerInstanceColorAppearance({ translucent: false, closed: true }),
+    shadows: Cesium.ShadowMode.ENABLED, show: $("cBat").checked
+  }));
+  majSoleil();
+}
+function dansPolygone(x, y, pts) {
+  let dedans = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) dedans = !dedans;
+  }
+  return dedans;
+}
+function batimentQuiCache(az, alt) {     // un bâtiment coupe-t-il le rayon point → soleil ?
+  const ex = Math.sin(az * D2R), ny = Math.cos(az * D2R), t = Math.tan(alt * D2R);
+  for (let d = 1; d <= RAYON_BAT; d += 1) {
+    const x = ex * d, y = ny * d, h = PERSONNE + d * t;
+    for (const b of etat.batiments)
+      if (b.haut > h && x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1 && dansPolygone(x, y, b.pts)) return true;
+    if (h > 400) break;
+  }
+  return false;
+}
+
+/* ---------------- Horizon (montagnes, collines au loin) ---------------- */
+async function calculerHorizon() {
+  const point = { lon: etat.lon, lat: etat.lat };
+  const dists = [];
+  for (let d = 150; d <= 40000; d *= 1.09) dists.push(d);
+  const hor = new Array(180).fill(-90);
+  const taches = [];
+  for (let i = 0; i < 180; i++) {
+    const a = i * 2 * D2R;
+    for (const d of dists) {
+      const lon = etat.lon + Math.sin(a) * d / (111320 * Math.cos(etat.lat * D2R)), lat = etat.lat + Math.cos(a) * d / 110540;
+      taches.push(altitude(lon, lat, d < 3000 ? 13 : d < 12000 ? 12 : 11).then(h => {
+        const chute = d * d / (2 * 6371000) * 0.87;             // courbure terrestre + réfraction
+        const angle = Math.atan2(h - chute - etat.sol - PERSONNE, d) * R2D;
+        if (angle > hor[i]) hor[i] = angle;
+      }));
+    }
+  }
+  await Promise.all(taches);
+  if (point.lon !== etat.lon || point.lat !== etat.lat) return;
+  etat.horizon = hor;
+  dessinerCourse(); majJournee(); majSoleil();
+}
+function horizonA(az) {
+  if (!etat.horizon) return 0;
+  const f = az / 2, i = Math.floor(f) % 180, j = (i + 1) % 180, t = f - Math.floor(f);
+  return etat.horizon[i] * (1 - t) + etat.horizon[j] * t;
+}
+
+/* ---------------- Horaires du jour ---------------- */
+let temps = {};
+function majJournee() {
+  const jour = dateDuJour($("date").value);
+  temps = SunCalc.getTimes(jour, etat.lat, etat.lon);
+  const lignes = [
+    ["Aube", temps.dawn, temps.sunrise], ["Lever", temps.sunrise], ["Fin de la Golden Hour du matin", temps.goldenHourEnd],
+    ["Soleil au plus haut", temps.solarNoon], ["Début de la Golden Hour", temps.goldenHour],
+    ["Coucher", temps.sunset], ["Crépuscule", temps.sunset, temps.dusk]
+  ];
+  $("horaires").innerHTML = lignes.map(([t, a, b]) => `<span>${t}</span><span>${hhmm(a)}${b ? " → " + hhmm(b) : ""}</span>`).join("");
+  const duree = (temps.sunset - temps.sunrise) / 60000;
+  $("hInfo").textContent = isNaN(duree) ? "" : `jour de ${Math.floor(duree / 60)} h ${String(Math.round(duree % 60)).padStart(2, "0")}`;
+
+  // lever / coucher réels derrière le relief
+  let reelLever = null, reelCoucher = null, vu = false;
+  if (etat.horizon) {
+    for (let m = 0; m <= 1440; m += 1) {
+      const d = new Date(jour); d.setHours(0, m, 0, 0);
+      const s = soleil(d), visible = s.alt > horizonA(s.az) && s.alt > -0.83;
+      if (visible && !vu && !reelLever) reelLever = d;
+      if (!visible && vu) reelCoucher = d;
+      vu = visible;
+    }
+  }
+  const ecart = (a, b) => Math.round((a - b) / 60000);
+  let html = "";
+  if (etat.horizon && reelCoucher && temps.sunset && ecart(temps.sunset, reelCoucher) >= 3)
+    html += `Avec le relief autour, le soleil <b>disparaît à ${hhmm(reelCoucher)}</b>, soit ${ecart(temps.sunset, reelCoucher)} min avant le coucher officiel.<br>`;
+  if (etat.horizon && reelLever && temps.sunrise && ecart(reelLever, temps.sunrise) >= 3)
+    html += `Le matin, il <b>apparaît à ${hhmm(reelLever)}</b> au-dessus du relief.`;
+  if (etat.horizon && !html) html = "Horizon dégagé : le relief ne cache pas le soleil au lever ni au coucher.";
+  if (!etat.horizon) html = "Calcul du relief à l'horizon…";
+  $("relief").innerHTML = html;
+
+  // frise de la journée
+  const f = $("frise"), seg = [];
+  const zone = (a, b, c) => { if (a && b && !isNaN(a) && !isNaN(b)) seg.push(`<i style="left:${minutesDe(a)/14.4}%;width:${Math.max(0.3,(minutesDe(b)-minutesDe(a))/14.4)}%;background:${c}"></i>`); };
+  zone(temps.dawn, temps.sunrise, "#7FA7D9"); zone(temps.sunrise, temps.goldenHourEnd, "#F08A3C");
+  zone(temps.goldenHourEnd, temps.goldenHour, "#E2C384"); zone(temps.goldenHour, temps.sunset, "#F08A3C");
+  zone(temps.sunset, temps.dusk, "#7FA7D9");
+  f.innerHTML = seg.join("");
+}
+
+/* ---------------- Mise à jour à chaque changement d'heure ---------------- */
+function majSoleil() {
+  const d = instant(), s = soleil(d);
+  viewer.clock.currentTime = Cesium.JulianDate.fromDate(d);
+  $("hTxt").textContent = hhmm(d);
+  $("iDir").textContent = `${cardinal(s.az)} (${Math.round(s.az)}°)`;
+  $("iAlt").textContent = s.alt > 0 ? Math.round(s.alt) + "°" : "sous l'horizon";
+  $("iOmbre").textContent = s.alt > 0.5 ? (PERSONNE / Math.tan(s.alt * D2R) > 99 ? "très longue" :
+    (PERSONNE / Math.tan(s.alt * D2R)).toFixed(1).replace(".", ",") + " m") : "–";
+
+  const e = $("etat"); let cls = "ombre", txt, info = "";
+  if (s.alt <= -0.83) { txt = s.alt > -6 ? (d.getHours() < 12 ? "Aube · le soleil va se lever" : "Crépuscule · le soleil vient de se coucher") : "Nuit"; }
+  else if (s.alt < horizonA(s.az)) { txt = "À l'ombre du relief"; info = "Le soleil est caché par une colline ou une montagne."; }
+  else if (batimentQuiCache(s.az, s.alt)) { txt = "À l'ombre d'un bâtiment"; info = "Au point choisi, à hauteur d'yeux."; }
+  else { cls = "soleil"; txt = s.alt < 6 ? "Au soleil · Golden Hour" : "Au soleil"; info = "Hors arbres : vérifiez sur place."; }
+  e.className = "etat " + cls; e.innerHTML = txt + (info ? `<small>${info}</small>` : "");
+
+  if (entSoleil) {
+    const M = repere(), [x, y, z] = dirCiel(s.az, s.alt, RAYON);
+    const ps = local(M, x, y, z);
+    entSoleil.position = ps; entSoleil.show = s.alt > -6.5;
+    entRayon.polyline.positions = s.alt > -1 ? [local(M, 0, 0, PERSONNE), ps] : [];
+    const ex = Math.sin(s.az * D2R), ny = Math.cos(s.az * D2R);
+    entDirSol.polyline.positions = s.alt > -1 ? [local(M, 0, 0, 0), local(M, ex * RAYON, ny * RAYON, 0)] : [];
+    entOmbreSol.polyline.positions = s.alt > -1 ? [local(M, 0, 0, 0), local(M, -ex * RAYON * 0.45, -ny * RAYON * 0.45, 0)] : [];
+  }
+  dessinerBoussole(s);
+  ecrireAdresse();
+}
+
+function dessinerBoussole(s) {
+  const c = $("boussole"), x = c.getContext("2d"), W = 148, r = 56;
+  x.clearRect(0, 0, W, W);
+  x.save(); x.translate(W/2, W/2);
+  const cap = -viewer.camera.heading;           // la boussole tourne avec la caméra
+  x.rotate(cap);
+  x.strokeStyle = "rgba(243,237,227,.35)"; x.lineWidth = 2; x.beginPath(); x.arc(0, 0, r, 0, 2*Math.PI); x.stroke();
+  x.fillStyle = "#F3EDE3"; x.font = "600 20px Switzer, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillText("N", 0, -r + 15);
+  if (s.alt > -6) {
+    const a = s.az * D2R, k = r * Math.max(0.25, Math.cos(Math.max(0, s.alt) * D2R));
+    x.strokeStyle = "rgba(43,53,64,.9)"; x.lineWidth = 6; x.beginPath(); x.moveTo(0, 0); x.lineTo(-Math.sin(a)*r*0.55, Math.cos(a)*r*0.55); x.stroke();
+    x.fillStyle = "#FFD98A"; x.beginPath(); x.arc(Math.sin(a)*k, -Math.cos(a)*k, 11, 0, 2*Math.PI); x.fill();
+  }
+  x.restore();
+}
+scene.postRender.addEventListener(() => { if (Math.abs(viewer.camera.heading - (dessinerBoussole.cap ?? 9)) > 0.01) {
+  dessinerBoussole.cap = viewer.camera.heading; dessinerBoussole(soleil(instant())); } });
+
+/* ---------------- Choisir un point ---------------- */
+async function placer(lon, lat, nom, voler = true) {
+  etat.lon = lon; etat.lat = lat; etat.nom = nom || etat.nom;
+  etat.horizon = null; etat.batiments = [];
+  etat.sol = await altitude(lon, lat);
+  dessinerRepere(); dessinerCourse(); majJournee(); majSoleil();
+  if (voler) vueEnsemble();
+  chargerBatiments();
+  calculerHorizon();
+}
+viewer.screenSpaceEventHandler.setInputAction(ev => {
+  if (modeYeux) return;                       // à hauteur d'yeux, un clic ne déplace jamais
+  const ray = viewer.camera.getPickRay(ev.position);
+  const p = ray && globe.pick(ray, scene);
+  if (!p) return;
+  const c = Cesium.Cartographic.fromCartesian(p);
+  $("q").value = "";
+  placer(c.longitude * R2D, c.latitude * R2D, "Point choisi", false);
+}, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+/* ---------------- Vues ---------------- */
+/* Mode « à hauteur d'yeux » : on reste sur place, on ne fait que tourner la tête */
+let modeYeux = false, tire = null, oeil = null, yeuxPret = false;
+// champ de vision : en portrait (téléphone), Cesium l'applique à la hauteur → on l'élargit
+const fovDefaut = () => Cesium.Math.toRadians(innerHeight > innerWidth ? 85 : 60);
+function replierSiTel() {
+  if (matchMedia("(max-width: 700px)").matches) { $("panel").classList.add("ferme"); $("replier").textContent = "+"; $("panel").scrollTop = 0; }
+}
+const ctlCam = scene.screenSpaceCameraController;
+function entrerYeux(position) {
+  modeYeux = true; oeil = position; yeuxPret = false;
+  ctlCam.enableInputs = false;
+  ctlCam.enableCollisionDetection = false;     // le relief ne doit pas « pousser » la caméra
+  document.body.classList.add("mode-yeux"); $("yeux").hidden = false;
+}
+function sortirYeux() {
+  if (!modeYeux) return;
+  modeYeux = false; tire = null; oeil = null; yeuxPret = false;
+  viewer.camera.cancelFlight();
+  ctlCam.enableInputs = true;
+  ctlCam.enableCollisionDetection = true;
+  viewer.camera.frustum.fov = fovDefaut();
+  document.body.classList.remove("mode-yeux", "tire"); $("yeux").hidden = true;
+}
+function orienter(heading, pitch) {
+  viewer.camera.setView({ destination: oeil,
+    orientation: { heading, pitch: Cesium.Math.clamp(pitch, -80 * D2R, 80 * D2R), roll: 0 } });
+}
+// Verrou : à chaque image, si la caméra a bougé (même d'un centimètre), on la remet à sa place
+scene.preRender.addEventListener(() => {
+  if (!modeYeux) return;
+  if (ctlCam.enableInputs) ctlCam.enableInputs = false;   // Cesium peut les réactiver en fin de vol
+  if (!yeuxPret || !oeil) return;
+  if (Cesium.Cartesian3.distance(viewer.camera.positionWC, oeil) > 0.01) orienter(viewer.camera.heading, viewer.camera.pitch);
+});
+// doigts / boutons posés sur l'écran (un doigt = tourner la tête, deux doigts = zoom par pincement)
+const doigts = new Map();
+let pince = null;
+const ecart = () => { const [a, b] = [...doigts.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+function attraper(x, y) {
+  tire = { x, y, h: viewer.camera.heading, p: viewer.camera.pitch };
+  document.body.classList.add("tire");
+}
+viewer.canvas.addEventListener("pointerdown", e => {
+  if (!modeYeux) return;
+  if (!yeuxPret) { viewer.camera.cancelFlight(); yeuxPret = true; orienter(viewer.camera.heading, viewer.camera.pitch); }
+  doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { viewer.canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  if (doigts.size >= 2) { tire = null; pince = { d: ecart(), fov: viewer.camera.frustum.fov }; }
+  else attraper(e.clientX, e.clientY);
+});
+viewer.canvas.addEventListener("pointermove", e => {
+  if (!modeYeux || !doigts.has(e.pointerId)) return;
+  doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pince && doigts.size >= 2) {
+    viewer.camera.frustum.fov = Cesium.Math.clamp(pince.fov * pince.d / ecart(), 15 * D2R, 100 * D2R);
+    return;
+  }
+  if (!tire) return;
+  const c = viewer.canvas, k = viewer.camera.frustum.fov / Math.max(c.clientWidth, c.clientHeight);   // on « attrape » le paysage, comme Street View
+  orienter(tire.h - (e.clientX - tire.x) * k, tire.p + (e.clientY - tire.y) * k);
+});
+const lacher = e => {
+  doigts.delete(e.pointerId);
+  if (doigts.size < 2) pince = null;
+  if (doigts.size === 1 && modeYeux) { const [d] = doigts.values(); attraper(d.x, d.y); }   // on reprend avec le doigt restant
+  else if (!doigts.size) { tire = null; document.body.classList.remove("tire"); }
+};
+viewer.canvas.addEventListener("pointerup", lacher);
+viewer.canvas.addEventListener("pointercancel", lacher);
+viewer.canvas.addEventListener("wheel", e => {
+  if (!modeYeux) return;
+  e.preventDefault();
+  const f = viewer.camera.frustum.fov * (e.deltaY > 0 ? 1.08 : 1 / 1.08);
+  viewer.camera.frustum.fov = Cesium.Math.clamp(f, 15 * D2R, 90 * D2R);
+}, { passive: false });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && modeYeux) { sortirYeux(); vueEnsemble(); } });
+$("sortirYeux").onclick = () => { sortirYeux(); vueEnsemble(); };
+
+function vueEnsemble() {
+  sortirYeux();
+  const s = soleil(instant());
+  const cap = s.alt > -3 ? (s.az + 180) % 360 : 0;     // on regarde vers le soleil, le lieu au premier plan
+  viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(Cesium.Cartesian3.fromDegrees(etat.lon, etat.lat, etat.sol), 120), {
+    offset: new Cesium.HeadingPitchRange((cap + 180) % 360 * D2R, -32 * D2R, 820), duration: 1.6 });
+}
+function vueYeux(face) {
+  const s = soleil(instant());
+  const cap = face ? s.az : (s.az + 180) % 360;
+  const pitch = face ? Math.min(Math.max(s.alt, 0), 35) * 0.8 : -4;
+  const dest = Cesium.Cartesian3.fromDegrees(etat.lon, etat.lat, etat.sol + PERSONNE + 1.2);
+  entrerYeux(dest);
+  viewer.camera.frustum.fov = fovDefaut();
+  viewer.camera.flyTo({ destination: dest,
+    orientation: { heading: cap * D2R, pitch: pitch * D2R, roll: 0 }, duration: 1.6,
+    complete: () => { if (oeil === dest) { yeuxPret = true; ctlCam.enableInputs = false; } } });
+}
+$("vEnsemble").onclick = () => { replierSiTel(); vueEnsemble(); };
+$("vFace").onclick = () => { replierSiTel(); vueYeux(true); };
+$("vDos").onclick = () => { replierSiTel(); vueYeux(false); };
+
+/* ---------------- Commandes ---------------- */
+function regler(min) { etat.minutes = Math.max(0, Math.min(1439, Math.round(min))); $("h").value = etat.minutes; majSoleil(); }
+$("h").oninput = e => { arreter(); regler(+e.target.value); };
+$("date").onchange = () => { majJournee(); dessinerCourse(); majSoleil(); };
+$("bLever").onclick = () => temps.sunrise && regler(minutesDe(temps.sunrise));
+$("bCoucher").onclick = () => temps.sunset && regler(minutesDe(temps.sunset));
+$("bGolden").onclick = () => temps.goldenHour && !isNaN(temps.goldenHour) && regler(minutesDe(temps.goldenHour) + 10);
+$("bMaint").onclick = () => { const n = new Date();
+  $("date").value = n.getFullYear() + "-" + String(n.getMonth()+1).padStart(2,"0") + "-" + String(n.getDate()).padStart(2,"0");
+  majJournee(); dessinerCourse(); regler(minutesDe(n)); };
+let lecture = null;
+function arreter() { if (lecture) { cancelAnimationFrame(lecture); lecture = null; $("bPlay").textContent = "▶ La journée"; } }
+$("bPlay").onclick = () => {
+  if (lecture) return arreter();
+  let m = temps.dawn && !isNaN(temps.dawn) && etat.minutes >= minutesDe(temps.dusk || new Date(0)) ? minutesDe(temps.dawn) : etat.minutes;
+  if (temps.dawn && !isNaN(temps.dawn) && m < minutesDe(temps.dawn)) m = minutesDe(temps.dawn);
+  const fin = temps.dusk && !isNaN(temps.dusk) ? minutesDe(temps.dusk) : 1439;
+  $("bPlay").textContent = "❚❚ Pause";
+  const pas = () => { m += 1.5; regler(m); if (m >= fin) return arreter(); lecture = requestAnimationFrame(pas); };
+  lecture = requestAnimationFrame(pas);
+};
+$("cBat").onchange = e => { if (etat.primBat) etat.primBat.show = e.target.checked; };
+$("cOmbres").onchange = e => { viewer.shadows = e.target.checked; };
+$("cCourse").onchange = e => { course.show = e.target.checked; };
+$("replier").onclick = () => { const p = $("panel"); p.classList.toggle("ferme"); $("replier").textContent = p.classList.contains("ferme") ? "+" : "–"; };
+
+/* ---------------- Recherche d'adresse (IGN) ---------------- */
+let minuterie, resultats = [], choisi = -1;
+$("q").addEventListener("input", () => {
+  clearTimeout(minuterie);
+  const q = $("q").value.trim();
+  if (q.length < 3) { $("sugg").hidden = true; return; }
+  minuterie = setTimeout(async () => {
+    try {
+      const url = "https://data.geopf.fr/geocodage/search?index=address,poi&limit=7&q=" + encodeURIComponent(q);
+      const j = await (await fetch(url)).json();
+      resultats = (j.features || []).map(f => {
+        const p = f.properties;
+        const titre = p.label || (Array.isArray(p.name) ? p.name[0] : p.name) || p.toponym;
+        const sous = p._type === "poi" ? [(p.category || [])[0], [].concat(p.postcode || [])[0], [].concat(p.city || [])[0]].filter(Boolean).join(" · ") : "Adresse";
+        return { titre, sous, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] };
+      });
+      choisi = -1; afficherSugg();
+    } catch (e) { console.warn(e); }
+  }, 300);
+});
+function afficherSugg() {
+  const s = $("sugg");
+  if (!resultats.length) { s.innerHTML = "<div><small>Aucun résultat</small></div>"; s.hidden = false; return; }
+  s.innerHTML = resultats.map((r, i) => `<div data-i="${i}" class="${i === choisi ? "actif" : ""}">${r.titre}<small>${r.sous}</small></div>`).join("");
+  s.hidden = false;
+}
+$("sugg").addEventListener("mousedown", e => { const d = e.target.closest("[data-i]"); if (d) choisir(+d.dataset.i); });
+$("q").addEventListener("keydown", e => {
+  if ($("sugg").hidden) return;
+  if (e.key === "ArrowDown") { choisi = Math.min(resultats.length - 1, choisi + 1); afficherSugg(); e.preventDefault(); }
+  if (e.key === "ArrowUp") { choisi = Math.max(0, choisi - 1); afficherSugg(); e.preventDefault(); }
+  if (e.key === "Enter") choisir(Math.max(0, choisi));
+  if (e.key === "Escape") $("sugg").hidden = true;
+});
+$("q").addEventListener("blur", () => setTimeout(() => $("sugg").hidden = true, 150));
+function choisir(i) { const r = resultats[i]; if (!r) return; $("q").value = r.titre; $("sugg").hidden = true; $("q").blur(); replierSiTel(); placer(r.lon, r.lat, r.titre); }
+
+/* ---------------- Adresse de la page (pour garder le lieu, la date et l'heure) ---------------- */
+function ecrireAdresse() {
+  const h = `#${etat.lat.toFixed(5)},${etat.lon.toFixed(5)},${$("date").value},${etat.minutes}`;
+  if (location.hash !== h) history.replaceState(null, "", h);
+  try { localStorage.setItem("soleil-dernier", h); } catch (e) {}
+}
+
+/* ---------------- Démarrage ---------------- */
+(function () {
+  const n = new Date();
+  $("date").value = n.getFullYear() + "-" + String(n.getMonth()+1).padStart(2,"0") + "-" + String(n.getDate()).padStart(2,"0");
+  let h = location.hash; try { if (!h) h = localStorage.getItem("soleil-dernier") || ""; } catch (e) {}
+  const m = h.match(/^#(-?[\d.]+),(-?[\d.]+),(\d{4}-\d\d-\d\d),(\d+)/);
+  if (m) { etat.lat = +m[1]; etat.lon = +m[2]; $("date").value = m[3]; etat.minutes = +m[4]; etat.nom = "Dernier lieu"; }
+  else { majJournee(); const t = SunCalc.getTimes(dateDuJour($("date").value), etat.lat, etat.lon); if (t.goldenHour) etat.minutes = minutesDe(t.goldenHour) + 10; }
+  $("h").value = etat.minutes;
+  if (matchMedia("(max-width: 700px)").matches) { $("panel").classList.add("ferme"); $("replier").textContent = "+"; }
+  placer(etat.lon, etat.lat, etat.nom);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+/* Polices : Bodoni Moda et Rosarivo (SIL Open Font License), Switzer (Fontshare, ITF Free Font License) */
+@font-face { font-family:'Rosarivo'; font-style:normal; font-weight:400; font-display:swap; src:url(Rosarivo-normal-latin.woff2) format('woff2'); }
+@font-face { font-family:'Bodoni Moda'; font-style:normal; font-weight:400 900; font-display:swap; src:url(BodoniModa-normal-latin.woff2) format('woff2'); }
+@font-face { font-family:'Bodoni Moda'; font-style:italic; font-weight:400 900; font-display:swap; src:url(BodoniModa-italic-latin.woff2) format('woff2'); }
+@font-face { font-family:'Switzer'; font-style:normal; font-weight:400; font-display:swap; src:url(Switzer-400.woff2) format('woff2'); }
+@font-face { font-family:'Switzer'; font-style:normal; font-weight:500; font-display:swap; src:url(Switzer-500.woff2) format('woff2'); }
